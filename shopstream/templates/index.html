@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopStream — Kafka + Elasticsearch + Kibana Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #0b1120;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .subtitle { color: var(--muted); font-size: 13px; }
+    .links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .links a {
+      color: var(--text);
+      text-decoration: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .links a:hover { border-color: var(--accent); color: var(--accent); }
+    main { max-width: 1200px; margin: 22px auto; padding: 0 20px 40px; }
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .stage {
+      flex: 1;
+      min-width: 145px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .stage strong { display: block; font-size: 13px; margin-bottom: 3px; }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--muted);
+    }
+    .dot.up { background: var(--green); }
+    .dot.down { background: var(--red); }
+    .arrow { color: var(--accent); font-weight: bold; font-size: 16px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: #f8fafc; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .checkbox {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+      font-size: 13px;
+      color: var(--amber);
+    }
+    .checkbox input { width: auto; }
+    button {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-primary { background: var(--accent); color: #0b1120; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-secondary:hover { background: #475569; }
+    .toast {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 6px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--green);
+      display: none;
+      word-break: break-word;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat .val { font-size: 20px; font-weight: 700; }
+    .stat .lbl { font-size: 11px; color: var(--muted); }
+    .partitions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .part-pill {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      color: var(--muted);
+    }
+    .part-pill b { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .COMPLETED, .INFO { background: rgba(34,197,94,0.15); color: var(--green); }
+    .FAILED, .ERROR { background: rgba(239,68,68,0.15); color: var(--red); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ShopStream — End-to-End Event Pipeline</h1>
+      <div class="subtitle">Place an order and watch it travel through <b>Kafka → Order Worker → Elasticsearch → Kibana</b></div>
+    </div>
+    <div class="links">
+      <a href="http://localhost:5601/app/discover" target="_blank">Open Kibana Discover</a>
+      <a href="http://localhost:5601/app/dev_tools#/console" target="_blank">Kibana Dev Tools</a>
+      <a href="http://localhost:9200/orders/_search?pretty" target="_blank">Raw ES Orders</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="pipeline">
+      <div class="stage">
+        <strong><span class="dot up"></span>1. Web App (Producer)</strong>
+        Publishes JSON events on <code>localhost:8000</code>
+      </div>
+      <div class="arrow">→</div>
+      <div class="stage">
+        <strong><span class="dot" id="dot-kafka"></span>2. Kafka Broker</strong>
+        Topic <code>orders</code> (3 partitions, key = city)
+      </div>
+      <div class="arrow">→</div>
+      <div class="stage">
+        <strong><span class="dot up"></span>3. Order Worker (Consumer)</strong>
+        Group <code>order-processor-group</code>
+      </div>
+      <div class="arrow">→</div>
+      <div class="stage">
+        <strong><span class="dot" id="dot-es"></span>4. Elasticsearch</strong>
+        Indices: <code>orders</code> &amp; <code>app-logs</code>
+      </div>
+      <div class="arrow">→</div>
+      <div class="stage">
+        <strong><span class="dot" id="dot-kibana"></span>5. Kibana</strong>
+        Search, logs &amp; charts on <code>:5601</code>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Place an Order (Send to Kafka)</h2>
+        <form id="orderForm">
+          <label for="customer">Customer Name</label>
+          <input id="customer" value="Aarav" required />
+
+          <label for="product">Product</label>
+          <select id="product">
+            {% for p in catalog %}
+            <option value="{{ p.name }}">{{ p.name }} (₹{{ p.price }})</option>
+            {% endfor %}
+          </select>
+
+          <div class="row">
+            <div>
+              <label for="quantity">Quantity</label>
+              <input id="quantity" type="number" min="1" max="20" value="1" />
+            </div>
+            <div>
+              <label for="city">City (Kafka Key)</label>
+              <select id="city">
+                {% for c in cities %}
+                <option value="{{ c }}">{{ c }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <label for="payment_method">Payment Method</label>
+          <select id="payment_method">
+            {% for pm in payments %}
+            <option value="{{ pm }}">{{ pm }}</option>
+            {% endfor %}
+          </select>
+
+          <label class="checkbox">
+            <input type="checkbox" id="simulate_failure" />
+            Simulate payment failure (generates ERROR log)
+          </label>
+
+          <button type="submit" class="btn-primary">Place Order → Kafka</button>
+        </form>
+        <button id="bulkBtn" class="btn-secondary">Generate 20 Sample Orders (Burst)</button>
+        <div id="toast" class="toast"></div>
+      </section>
+
+      <section class="card">
+        <h2>Live View (Read Back from Elasticsearch)</h2>
+        <div class="stats">
+          <div class="stat"><div class="val" id="s-total">0</div><div class="lbl">Total Orders</div></div>
+          <div class="stat"><div class="val" id="s-ok" style="color:var(--green)">0</div><div class="lbl">Completed</div></div>
+          <div class="stat"><div class="val" id="s-fail" style="color:var(--red)">0</div><div class="lbl">Failed</div></div>
+          <div class="stat"><div class="val" id="s-rev">₹0</div><div class="lbl">Revenue</div></div>
+        </div>
+        <div class="partitions">
+          <div class="part-pill">Partition 0: <b id="p-0">0</b></div>
+          <div class="part-pill">Partition 1: <b id="p-1">0</b></div>
+          <div class="part-pill">Partition 2: <b id="p-2">0</b></div>
+          <div class="part-pill">ES Logs: <b id="s-logs">0</b></div>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Product</th>
+                <th>City</th>
+                <th>Amount</th>
+                <th>Kafka p/off</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody">
+              <tr><td colspan="7" style="color:var(--muted)">No orders yet — place one on the left!</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Structured Application Logs (<code>app-logs</code> index in Elasticsearch)</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>Order</th>
+              <th>Kafka p/off</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody">
+            <tr><td colspan="4" style="color:var(--muted)">Waiting for order-worker logs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const toast = document.getElementById("toast");
+    function showToast(msg, isErr = false) {
+      toast.style.display = "block";
+      toast.style.color = isErr ? "#ef4444" : "#22c55e";
+      toast.textContent = msg;
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        customer: document.getElementById("customer").value,
+        product: document.getElementById("product").value,
+        quantity: Number(document.getElementById("quantity").value),
+        city: document.getElementById("city").value,
+        payment_method: document.getElementById("payment_method").value,
+        simulate_failure: document.getElementById("simulate_failure").checked,
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(
+          `Published ${data.order.order_id} → Kafka topic "${data.kafka.topic}" ` +
+          `(partition=${data.kafka.partition}, offset=${data.kafka.offset}, key=${data.kafka.key})`
+        );
+        setTimeout(refresh, 400);
+      } else {
+        showToast("Error: " + data.error, true);
+      }
+    });
+
+    document.getElementById("bulkBtn").addEventListener("click", async () => {
+      showToast("Sending 20 orders to Kafka...");
+      const res = await fetch("/api/orders/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ count: 20 }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`Sent ${data.count} orders to Kafka! Watching worker index them into Elasticsearch...`);
+        setTimeout(refresh, 600);
+      } else {
+        showToast("Error: " + data.error, true);
+      }
+    });
+
+    async function refreshStatus() {
+      const res = await fetch("/api/status");
+      const s = await res.json();
+      document.getElementById("dot-kafka").className = "dot " + (s.kafka ? "up" : "down");
+      document.getElementById("dot-es").className = "dot " + (s.elasticsearch ? "up" : "down");
+      document.getElementById("dot-kibana").className = "dot " + (s.kibana ? "up" : "down");
+    }
+
+    async function refresh() {
+      const res = await fetch("/api/dashboard");
+      const d = await res.json();
+      document.getElementById("s-total").textContent = d.total_orders;
+      document.getElementById("s-ok").textContent = d.completed_orders;
+      document.getElementById("s-fail").textContent = d.failed_orders;
+      document.getElementById("s-rev").textContent = "₹" + Number(d.total_revenue || 0).toLocaleString("en-IN");
+      document.getElementById("s-logs").textContent = d.total_logs;
+      document.getElementById("p-0").textContent = d.partitions["0"] || 0;
+      document.getElementById("p-1").textContent = d.partitions["1"] || 0;
+      document.getElementById("p-2").textContent = d.partitions["2"] || 0;
+
+      const ob = document.getElementById("ordersBody");
+      if (d.recent_orders.length) {
+        ob.innerHTML = d.recent_orders.map(o => `
+          <tr>
+            <td class="mono">${o.order_id}</td>
+            <td>${o.customer}</td>
+            <td>${o.quantity}× ${o.product}</td>
+            <td>${o.city}</td>
+            <td>₹${Number(o.total_amount).toLocaleString("en-IN")}</td>
+            <td class="mono">p${o.kafka_partition}:${o.kafka_offset}</td>
+            <td><span class="badge ${o.status}">${o.status}</span></td>
+          </tr>`).join("");
+      }
+
+      const lb = document.getElementById("logsBody");
+      if (d.recent_logs.length) {
+        lb.innerHTML = d.recent_logs.map(l => `
+          <tr>
+            <td><span class="badge ${l.level}">${l.level}</span></td>
+            <td class="mono">${l.order_id}</td>
+            <td class="mono">p${l.kafka_partition}:${l.kafka_offset}</td>
+            <td>${l.message}</td>
+          </tr>`).join("");
+      }
+    }
+
+    refreshStatus();
+    refresh();
+    setInterval(refresh, 2000);
+    setInterval(refreshStatus, 5000);
+  </script>
+</body>
+</html>
